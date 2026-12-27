@@ -96,7 +96,10 @@ data class ZenSettings(
     val totalWebBlockedCount: Int = 0,
     val totalSessionsCompleted: Int = 0,
     val emergencyCooldownUntilMillis: Long = 0L,
-    val emergencyCooldownTargetPkg: String? = null
+    val emergencyCooldownTargetPkg: String? = null,
+    val updateUrl: String = "",
+    val updateNote: String = "",
+    val lastUpdateSyncMillis: Long = 0L
 )
 
 class ZenPreferences(private val context: Context) {
@@ -120,6 +123,9 @@ class ZenPreferences(private val context: Context) {
         val SESSIONS_COMPLETED = intPreferencesKey("sessions_completed")
         val EMERGENCY_COOLDOWN_UNTIL = longPreferencesKey("emergency_cooldown_until")
         val EMERGENCY_COOLDOWN_PKG = stringPreferencesKey("emergency_cooldown_pkg")
+        val UPDATE_URL = stringPreferencesKey("update_url")
+        val UPDATE_NOTE = stringPreferencesKey("update_note")
+        val LAST_UPDATE_SYNC = longPreferencesKey("last_update_sync_millis")
     }
 
     val settingsFlow: Flow<ZenSettings> = context.zenDataStore.data.map { prefs ->
@@ -141,7 +147,10 @@ class ZenPreferences(private val context: Context) {
             totalWebBlockedCount = prefs[Keys.WEB_BLOCKED_COUNT] ?: 0,
             totalSessionsCompleted = prefs[Keys.SESSIONS_COMPLETED] ?: 0,
             emergencyCooldownUntilMillis = prefs[Keys.EMERGENCY_COOLDOWN_UNTIL] ?: 0L,
-            emergencyCooldownTargetPkg = prefs[Keys.EMERGENCY_COOLDOWN_PKG]
+            emergencyCooldownTargetPkg = prefs[Keys.EMERGENCY_COOLDOWN_PKG],
+            updateUrl = prefs[Keys.UPDATE_URL] ?: "",
+            updateNote = prefs[Keys.UPDATE_NOTE] ?: "",
+            lastUpdateSyncMillis = prefs[Keys.LAST_UPDATE_SYNC] ?: 0L
         )
     }
 
@@ -225,6 +234,14 @@ class ZenPreferences(private val context: Context) {
             } else {
                 prefs.remove(Keys.EMERGENCY_COOLDOWN_PKG)
             }
+        }
+    }
+
+    suspend fun setUpdateConfig(url: String, note: String, syncedAtMillis: Long) {
+        context.zenDataStore.edit { prefs ->
+            prefs[Keys.UPDATE_URL] = url
+            prefs[Keys.UPDATE_NOTE] = note
+            prefs[Keys.LAST_UPDATE_SYNC] = syncedAtMillis
         }
     }
 }

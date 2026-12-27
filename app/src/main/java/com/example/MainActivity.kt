@@ -262,6 +262,7 @@ private fun ZenLockRoot(
                                     onToggleAntiBypass = viewModel::toggleAntiBypass,
                                     onPinAlwaysOnVpn = viewModel::pinAlwaysOnVpn,
                                     onSelectTheme = viewModel::setThemeMode,
+                                    onSaveAndApplyUpdate = viewModel::saveAndApplyUpdateConfig,
                                     onClearDeviceOwner = viewModel::clearDeviceOwnerSafely,
                                     onCopiedMessage = viewModel::notifyMessage
                                 )

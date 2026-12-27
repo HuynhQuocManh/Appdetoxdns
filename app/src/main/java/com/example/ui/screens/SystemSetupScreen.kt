@@ -3,6 +3,8 @@ package com.example.ui.screens
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -24,11 +26,13 @@ import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.DeleteForever
 import androidx.compose.material.icons.outlined.Dns
+import androidx.compose.material.icons.outlined.OpenInBrowser
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.PhonelinkLock
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.material.icons.outlined.Security
+import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material.icons.outlined.VpnLock
 import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material3.AlertDialog
@@ -38,6 +42,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -54,10 +59,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.BuildConfig
 import com.example.admin.DevicePrivilegeStatus
 import com.example.data.preferences.ThemeMode
 import com.example.ui.ZenUiState
 import com.example.ui.components.StatusPill
+import com.example.ui.components.ZenFormatters
 import com.example.ui.theme.JetBrainsMono
 import com.example.ui.theme.LocalZenColors
 
@@ -75,6 +82,7 @@ fun SystemSetupScreen(
     ) -> Unit,
     onPinAlwaysOnVpn: (Boolean) -> Unit,
     onSelectTheme: (ThemeMode) -> Unit,
+    onSaveAndApplyUpdate: (url: String, note: String, onOpenUrl: ((String) -> Unit)?) -> Unit,
     onClearDeviceOwner: () -> Unit,
     onCopiedMessage: (String) -> Unit,
     modifier: Modifier = Modifier
@@ -83,6 +91,12 @@ fun SystemSetupScreen(
     val zenColors = LocalZenColors.current
     val isOwner = uiState.privilegeStatus == DevicePrivilegeStatus.DEVICE_OWNER
     var showRemoveOwnerDialog by remember { mutableStateOf(false) }
+    var updateUrlInput by remember(uiState.settings.updateUrl) {
+        mutableStateOf(uiState.settings.updateUrl)
+    }
+    var updateNoteInput by remember(uiState.settings.updateNote) {
+        mutableStateOf(uiState.settings.updateNote)
+    }
 
     LazyColumn(
         modifier = modifier
@@ -362,6 +376,117 @@ fun SystemSetupScreen(
                             modifier = Modifier.weight(1f)
                         ) {
                             Text("Bỏ ghim VPN", maxLines = 1)
+                        }
+                    }
+                }
+            }
+        }
+
+        // Update & Policy Sync Section (Google Play Creator Program compliant — uses Intent.ACTION_VIEW, no REQUEST_INSTALL_PACKAGES)
+        item(key = "app_update") {
+            Surface(
+                color = MaterialTheme.colorScheme.surface,
+                shape = MaterialTheme.shapes.large,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.SystemUpdate,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                            Text(
+                                text = "Cập nhật ứng dụng",
+                                style = MaterialTheme.typography.titleMedium
+                            )
+                        }
+                        StatusPill(
+                            text = "v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+                            containerColor = MaterialTheme.colorScheme.primaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                    }
+                    Text(
+                        text = if (uiState.settings.lastUpdateSyncMillis > 0L) {
+                            "Đồng bộ gần nhất: ${ZenFormatters.formatTime(uiState.settings.lastUpdateSyncMillis)}"
+                        } else {
+                            "Chỉnh sửa cấu hình hoặc dán link bản mới, rồi bấm Cập nhật để áp dụng ngay."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    OutlinedTextField(
+                        value = updateUrlInput,
+                        onValueChange = { updateUrlInput = it },
+                        label = { Text("Đường dẫn tải bản mới / Google Play (https://...)") },
+                        placeholder = { Text("https://example.com/ZenLock.apk") },
+                        singleLine = true,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("update_url_input")
+                    )
+                    OutlinedTextField(
+                        value = updateNoteInput,
+                        onValueChange = { updateNoteInput = it },
+                        label = { Text("Ghi chú phiên bản / thay đổi") },
+                        singleLine = true,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("update_note_input")
+                    )
+                    Text(
+                        text = "Lưu ý: Mở liên kết tải bằng trình duyệt ngoài (không dùng REQUEST_INSTALL_PACKAGES). File APK đóng gói sẵn nằm tại thư mục APK/ trong dự án.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Button(
+                            onClick = {
+                                onSaveAndApplyUpdate(updateUrlInput, updateNoteInput, null)
+                            },
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("apply_update_button")
+                        ) {
+                            Icon(Icons.Outlined.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Cập nhật")
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                onSaveAndApplyUpdate(updateUrlInput, updateNoteInput) { url ->
+                                    runCatching {
+                                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                                        context.startActivity(intent)
+                                    }.onFailure {
+                                        onCopiedMessage("Không tìm thấy trình duyệt để mở liên kết này.")
+                                    }
+                                }
+                            },
+                            enabled = updateUrlInput.isNotBlank(),
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("open_update_url_button")
+                        ) {
+                            Icon(Icons.Outlined.OpenInBrowser, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Tải bản mới")
                         }
                     }
                 }

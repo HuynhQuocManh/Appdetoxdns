@@ -456,6 +456,50 @@ class ZenLockViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    fun saveAndApplyUpdateConfig(rawUrl: String, note: String, onOpenUrl: ((String) -> Unit)? = null) {
+        viewModelScope.launch {
+            val trimmedUrl = rawUrl.trim()
+            val validUrl = when {
+                trimmedUrl.isEmpty() -> ""
+                trimmedUrl.startsWith("https://", ignoreCase = true) ||
+                    trimmedUrl.startsWith("http://", ignoreCase = true) -> trimmedUrl
+                else -> {
+                    _messages.tryEmit("URL cập nhật phải bắt đầu bằng https:// hoặc http://")
+                    return@launch
+                }
+            }
+            val now = System.currentTimeMillis()
+            preferences.setUpdateConfig(validUrl, note.trim(), now)
+
+            val settings = preferences.getSettingsOnce()
+            val customDomains = container.database.zenLockDao().getEnabledCustomDomainsOnce().map { it.domain }
+            if (deviceOwnerManager.isDeviceOwner()) {
+                deviceOwnerManager.applyAllAntiBypass(settings, customDomains)
+                if (deviceOwnerManager.isPrivateDnsConfigured()) {
+                    deviceOwnerManager.applyPrivateDns(settings.dnsProvider)
+                }
+                repository.reapplyActiveLocks()
+                transient.value = transient.value.copy(
+                    privilegeStatus = deviceOwnerManager.getPrivilegeStatus(),
+                    privateDnsHostActive = deviceOwnerManager.getCurrentPrivateDnsHost()
+                )
+            }
+
+            if (validUrl.isNotEmpty() && onOpenUrl != null) {
+                onOpenUrl(validUrl)
+                _messages.tryEmit("Đã lưu cấu hình & mở trang cập nhật qua trình duyệt.")
+            } else {
+                _messages.tryEmit(
+                    if (deviceOwnerManager.isDeviceOwner()) {
+                        "Đã lưu & cập nhật toàn bộ chính sách Device Owner."
+                    } else {
+                        "Đã lưu cấu hình cập nhật."
+                    }
+                )
+            }
+        }
+    }
+
     fun notifyMessage(msg: String) {
         _messages.tryEmit(msg)
     }
