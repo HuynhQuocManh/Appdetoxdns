@@ -1,0 +1,6 @@
+{
+  "name": "ZenLock",
+  "description": "Khóa ứng dụng và chặn web 18+ bằng Device Owner, không dùng AccessibilityService để tương thích 100% app ngân hàng.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
